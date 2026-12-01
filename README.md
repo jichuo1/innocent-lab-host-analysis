@@ -4,6 +4,7 @@
 
 | 样本 | 分析结论 | AI | 源码快照 / UTC / 时效 | 报告 | 完整证据 |
 |---|---|---|---|---|---|
+| 9.22.0 / 9220200 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9220200/e895528ffa8269e645ccdb1eff98b54b203062786d7723e70a46adccbb67ae7b/runs/46573748185-a1/report.md) | — |
 | 9.21.0 / 9210300 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9210300/10b06beb57d18063ec35fb0f982ede7bb782c4a62c8e8080fa761484b56c7901/runs/45838054964-a1/report.md) | — |
 | 9.21.0 / 9210200 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9210200/06ceb9f4e3cacdfe5d1bb341174c904577a75d59b181a193fff094913faea0d6/runs/45283882460-a1/report.md) | — |
 | 9.21.0 / 9210100 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9210100/a55252f620c3f3ac8e9660c902290fbb2749460ae74aa19a8a2433d7fe571d95/runs/45163069172-a1/report.md) | — |
