@@ -7,6 +7,14 @@ on:
         description: Full module commit on main or codex/host-922-compat
         required: true
         type: string
+      scope:
+        description: Select full 9.22 coverage, the historical dynamic-avatar scenario, or both
+        type: choice
+        default: full-922
+        options:
+          - full-922
+          - dynamic-feedback
+          - full-922-with-feedback
 
 permissions:
   contents: read
@@ -18,6 +26,7 @@ jobs:
     timeout-minutes: 95
     env:
       MODULE_SHA: ${{ inputs.module_sha }}
+      ART_SCOPE: ${{ inputs.scope || 'full-922' }}
     steps:
       - uses: actions/checkout@v5
         with:

@@ -14,9 +14,14 @@ ROOT = Path(os.environ["ART_WORK"])
 SUMMARY = ROOT / "coverage.json"
 REVISION = "28b0c2373f91685cc88211837f0ce23471bc7426"
 SAMPLES = {
+    9160200: "a80c4e0189458c9d58590121710f7e8a224f841b262709299f4d331f613407fa",
+    9180300: "4b47fbf0db6d2ae662181540861f4c2e2a2aa4861b1853f2ddd52a47ba68c5a8",
     9220200: "e895528ffa8269e645ccdb1eff98b54b203062786d7723e70a46adccbb67ae7b",
     9220300: "d3809542d1fd05dd801f48ff3202a6f9343d6556e46f631c6eca93a4a4be70e1",
 }
+VERSIONS = {9160200: "9.16.0", 9180300: "9.18.0", 9220200: "9.22.0", 9220300: "9.22.0"}
+FEEDBACK_CONDITIONS = ("java_sync", "java_async", "kotlin_entry", "initial_count", "whole_empty", "live_only",
+                       "ordinary_identity", "pagination", "unchanged_no_live", "default_untouched")
 CERTIFICATE = "93ba270f5521139ecafe4bb638ac5b1198bc548f62d9fd8f8580a079faf5910e"
 # Independent DEX role observations, HostLab run 46899278678. The module
 # receives no expected class/field/method names when it performs adaptation.
@@ -35,7 +40,24 @@ CHECKS = {
     "full": ("verifyHostApkContracts", "contracts", ("featurePlans", "true", "optionalAdapters", "true", "archiveRefresh", "true")),
     "end_page": ("verifyEndPageAdContracts", "end-page-ad", ("endPageAdExpected", "true")),
     "live_room": ("verifyLiveRoomElementsContracts", "live-room", ()),
+    "dynamic_avatar": ("dynamicAvatarSupplementFiltersOnlySelectedRows", "dynamic-avatar", ()),
 }
+
+
+def sample_plan():
+    scope = os.environ.get("ART_SCOPE", "full-922")
+    if scope not in ("full-922", "dynamic-feedback", "full-922-with-feedback"):
+        raise ValueError("unsupported scope")
+    plan = {}
+    for code, version in VERSIONS.items():
+        checks = []
+        if version == "9.22.0" and scope != "dynamic-feedback":
+            checks.extend(("full", "end_page", "live_room"))
+        if scope == "full-922-with-feedback" or scope == "dynamic-feedback" and version != "9.22.0":
+            checks.append("dynamic_avatar")
+        if checks:
+            plan[code] = checks
+    return plan
 
 
 def save(data):
@@ -55,9 +77,10 @@ def init():
     if not re.fullmatch("[0-9a-f]{40}", sha):
         raise ValueError("invalid source")
     save({"schema": 1, "module_sha": sha, "scope": "archive-contracts-only",
+          "suite": os.environ.get("ART_SCOPE", "full-922"),
           "device_status": "not_prepared", "samples": {
-              str(code): {"fixture": "not_verified", "checks": {k: "not_run" for k in CHECKS}}
-              for code in SAMPLES}})
+              str(code): {"version_name": VERSIONS[code], "fixture": "not_verified",
+                          "checks": {k: "not_run" for k in checks}} for code, checks in sample_plan().items()}})
 
 
 def device():
@@ -89,14 +112,17 @@ def fetch():
     hostlab.api_private(DATASET)
     index = hostlab.manifest(DATASET, REVISION)
     data = json.loads(SUMMARY.read_text())
-    for code, sha in SAMPLES.items():
+    for code in sample_plan():
+        sha = SAMPLES[code]
         row = hostlab.select(index, code, sha)
         fixture = Path(hf_hub_download(repo_id=DATASET, repo_type="dataset", filename=row["path"],
                                        revision=REVISION, token=True))
         info = hostlab.identity(fixture)
-        if not (info["version_code"] == code and info["version_name"] == "9.22.0"
+        expected_abis = ["arm64-v8a"] if VERSIONS[code] == "9.22.0" else row.get("abis")
+        if not (info["version_code"] == code and info["version_name"] == VERSIONS[code]
                 and info["sha256"] == sha and info["size"] == row["size"]
-                and info["certificate_sha256"] == [CERTIFICATE] and info["abis"] == ["arm64-v8a"]):
+                and info["certificate_sha256"] == [CERTIFICATE] and
+                (not expected_abis or info["abis"] == expected_abis)):
             raise RuntimeError("fixture identity mismatch")
         (ROOT / f"sample-{code}.ref").write_text(str(fixture.resolve()))
         data["samples"][str(code)]["fixture"] = "verified"
@@ -242,7 +268,8 @@ def audit():
     data = json.loads(SUMMARY.read_text())
     allowed, adapters, anchors, installers = public_ids()
     failed = False
-    for code, sha in SAMPLES.items():
+    for code, checks in sample_plan().items():
+        sha = SAMPLES[code]
         sample = data["samples"][str(code)]
         if sample["fixture"] != "verified":
             raise RuntimeError("unverified fixture")
@@ -251,7 +278,8 @@ def audit():
         with Path(ref.read_text()).open("rb") as stream:
             adb("shell", "-T", f"run-as {PACKAGE} sh -c 'cat > {remote_apk} && chmod 444 {remote_apk}'",
                 stdin=stream, timeout=240)
-        for check, (method, suffix, args) in CHECKS.items():
+        for check in checks:
+            method, suffix, args = CHECKS[check]
             sample["checks"][check] = "running"
             save(data)
             try:
@@ -280,7 +308,7 @@ def audit():
                 if len(raw) > 20_000_000:
                     raise ValueError("oversized receipt")
                 report = json.loads(raw)
-                if report.get("version_code") != code or report.get("version_name") != "9.22.0" or report.get("sha256") != sha:
+                if report.get("version_code") != code or report.get("version_name") != VERSIONS[code] or report.get("sha256") != sha:
                     raise ValueError("unbound receipt")
                 if check == "full":
                     sample["coverage"] = project(report, allowed, adapters, anchors, installers)
@@ -309,6 +337,10 @@ def audit():
                     ok = ok and all(comparisons.values()) and sample["quality_plan_refresh_match"]
                     ok = ok and all(report.get(key) for key in ("direct_adaptation", "adaptation",
                         "capability_inventory", "settings_inventory", "direct_member_contracts", "optional_adapters"))
+                elif check == "dynamic_avatar":
+                    conditions = {key: report.get(key) is True for key in FEEDBACK_CONDITIONS}
+                    sample["dynamic_avatar_proof"] = conditions
+                    ok = ok and all(conditions.values())
                 ok = ok and report.get("passed") is True
                 sample["checks"][check] = "passed" if ok else "contract_failed"
             except subprocess.TimeoutExpired:
