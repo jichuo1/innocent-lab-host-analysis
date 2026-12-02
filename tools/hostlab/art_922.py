@@ -177,6 +177,10 @@ def project(report, capabilities, adapters, anchors, installers):
                    "integer_default", "policy", "resource", "match")
     public_flags = ("story_points_valid", "story_preference_valid", "story_reparse_ready",
                     "follow_feed_core", "follow_feed_personal", "follow_feed_separator")
+    query_states = report.get("story_query_states") or {}
+    query_keys = ("STORY_QUALITY_DEFAULT", "STORY_QUALITY_RESOURCE", "STORY_QUALITY_MATCH")
+    query_status = {"CANDIDATES", "NO_CODE_PATH", "NATIVE_UNAVAILABLE", "NO_MATCH", "QUERY_FAILED",
+                    "TOO_MANY_ARCHIVES", "TOO_MANY_MATCHES", "PREVIOUS_ATTEMPT_UNFINISHED", "UNSUPPORTED_SCHEMA"}
     def anchor_states(key):
         return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
                 if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
@@ -185,6 +189,8 @@ def project(report, capabilities, adapters, anchors, installers):
             "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
             "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
             "story_points_present": isinstance(story, dict),
+            "story_query_states": {k: query_states[k] if query_states[k] in query_status else "unclassified"
+                                   for k in query_keys if k in query_states},
             "story_roles": {key: isinstance(story, dict) and story.get(key) is not None for key in story_roles},
             "quick_anchors": anchor_states("direct_adaptation"), "archive_anchors": anchor_states("adaptation"),
             "direct_checks": {k: v.get("resolved") is True for k, v in direct.items() if k in capabilities},
