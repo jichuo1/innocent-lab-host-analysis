@@ -124,6 +124,10 @@ def public_ids():
     capabilities.update(re.findall(r'"([a-z][a-z0-9_]{2,90})"', definitions))
     checks = set(re.findall(r'check\("([a-z0-9_.]+)"', contents("HostApkCompatibilityInstrumentedTest.kt")))
     anchors = set(re.findall(r'item\(PointFamily\.[A-Z_]+,\s*"([a-z0-9_.]+)"', contents("VersionAdapter.kt")))
+    domains = contents("AdaptDomainCatalog.kt").split("val diagnosticIdsByDomain:", 1)[1].split("\n    )", 1)[0]
+    anchors.update(re.findall(r'"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"', domains))
+    for source in (module / "main/java").rglob("*.kt"):
+        anchors.update(re.findall(r'"(dex\.assist\.[a-z0-9_.]+)"', source.read_text(encoding="utf-8")))
     # Installer IDs also cover parent plans that have no separate selectable
     # setting. Read only IDs literally declared in the public module's sources.
     installers = set(capabilities)
@@ -185,7 +189,16 @@ def project(report, capabilities, adapters, anchors, installers):
         return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
                 if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
     direct = report.get("direct_member_contracts", {})
+    unresolved = report.get("unresolved_contract_ids")
+    missing_summary = {}
+    if isinstance(unresolved, list):
+        public = anchors | capabilities
+        missing_summary = {"unresolved_contract_ids": sorted({i for i in unresolved if isinstance(i, str) and i in public}),
+                           "unlisted_unresolved_count": sum(not isinstance(i, str) or i not in public for i in unresolved)}
+    if type(report.get("module_only_mine_entry_resolved")) is bool:
+        missing_summary["module_only_mine_entry_resolved"] = report["module_only_mine_entry_resolved"]
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
+            **missing_summary,
             "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
             "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
             "story_points_present": isinstance(story, dict),
