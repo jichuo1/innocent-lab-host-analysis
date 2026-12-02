@@ -35,6 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify source provenance and prepare private scratch
+        id: source
         shell: bash
         run: |
           set -euo pipefail
@@ -57,6 +58,7 @@ jobs:
           packages: platform-tools
 
       - name: Prepare module toolchain
+        id: toolchain
         shell: bash
         run: |
           set -euo pipefail
@@ -64,10 +66,12 @@ jobs:
           rustup toolchain install 1.99.0 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi
 
       - name: Build public module in a disposable container
+        id: build
         shell: bash
         run: bash tools/hostlab/build_art_module.sh
 
       - name: Prepare API 34 Google APIs emulator with ARM translation
+        id: device
         shell: bash
         run: |
           set -euo pipefail
@@ -89,14 +93,26 @@ jobs:
         run: python -m pip install --disable-pip-version-check 'huggingface_hub==2.1.1'
 
       - name: Fetch and verify the locked official fixtures
+        id: fixtures
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_HOME: ${{ runner.temp }}/hostlab-art-private/hf
           HF_HUB_DISABLE_PROGRESS_BARS: '1'
-        run: python tools/hostlab/art_922.py fetch
+        run: python tools/hostlab/art_922.py fetch >"$ART_WORK/fetch.log" 2>&1
 
       - name: Resolve host contracts and collect redacted coverage
+        id: audit
         run: python tools/hostlab/art_922.py audit
+
+      - name: Record public gate stage outcomes
+        if: ${{ always() && !cancelled() && steps.source.outcome == 'success' }}
+        env:
+          TOOLCHAIN_OUTCOME: ${{ steps.toolchain.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          DEVICE_OUTCOME: ${{ steps.device.outcome }}
+          FIXTURES_OUTCOME: ${{ steps.fixtures.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+        run: python3 tools/hostlab/art_922.py finalize
 
       - name: Upload only redacted ART coverage
         if: ${{ always() && !cancelled() }}

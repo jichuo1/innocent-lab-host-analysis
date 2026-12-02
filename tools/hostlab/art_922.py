@@ -17,6 +17,14 @@ SAMPLES = {
     9220300: "d3809542d1fd05dd801f48ff3202a6f9343d6556e46f631c6eca93a4a4be70e1",
 }
 CERTIFICATE = "93ba270f5521139ecafe4bb638ac5b1198bc548f62d9fd8f8580a079faf5910e"
+# Independent DEX role observations, HostLab run 46899278678. The module
+# receives no expected class/field/method names when it performs adaptation.
+ANCHOR_FINGERPRINTS = {
+    9220200: {"update_network": ("50471de80f3e68f8faf8848b5a0652e460014900f56fea74c2d231f4a62a5830", 17),
+              "default_quality": ("330b13344c77c77c2e6d6da61457fddd500fb95bf912beb10141d6e422210133", 9)},
+    9220300: {"update_network": ("5d8ee30f94d3374312443ec9ee9e734df0c5150b7b763ed3a59a29e20be2b48e", 17),
+              "default_quality": ("2bc7b110fdb3ee66a17202c59f9a1de67eba937bfae8722bf529f70829a16eac", 9)},
+}
 DATASET = "innocent-lab-dev/bilibili-host-apks"
 PACKAGE = "com.Bilibili_Innocent_Lab.xposedmodule"
 TEST = PACKAGE + ".hook.HostApkCompatibilityInstrumentedTest#"
@@ -92,6 +100,17 @@ def fetch():
         (ROOT / f"sample-{code}.ref").write_text(str(fixture.resolve()))
         data["samples"][str(code)]["fixture"] = "verified"
         save(data)
+
+
+def finalize():
+    data = json.loads(SUMMARY.read_text())
+    outcomes = {"success", "failure", "skipped", "cancelled"}
+    data["gate_stages"] = {
+        stage.lower(): outcome if outcome in outcomes else "unknown"
+        for stage in ("TOOLCHAIN", "BUILD", "DEVICE", "FIXTURES", "AUDIT")
+        for outcome in (os.environ.get(stage + "_OUTCOME"),)
+    }
+    save(data)
 
 
 def public_ids():
@@ -175,6 +194,19 @@ def audit():
                 text = response.stdout
                 ok = (response.returncode == 0 and method.encode() in text and b"OK (1 test)" in text
                       and b"INSTRUMENTATION_STATUS_CODE: -" not in text)
+                if not ok:
+                    markers = (
+                        (b"UnsatisfiedLinkError", "native_library"),
+                        (b"OutOfMemoryError", "memory"),
+                        (b"ClassNotFoundException", "class_loading"),
+                        (b"Unresolved host contracts", "unresolved_anchors"),
+                        (b"Invalid adaptation cache contract", "cache_contract"),
+                        (b"Process crashed", "process_crash"),
+                        (b"INSTRUMENTATION_FAILED", "instrumentation_launch"),
+                        (b"AssertionError", "assertion"),
+                    )
+                    sample.setdefault("failure_stage", {})[check] = next(
+                        (label for marker, label in markers if marker in text), "instrumentation")
                 raw = adb("exec-out", "run-as", PACKAGE, "cat", CACHE+f"/{code}-{suffix}.json", enforce=False).stdout
                 if len(raw) > 20_000_000:
                     raise ValueError("oversized receipt")
@@ -183,6 +215,17 @@ def audit():
                     raise ValueError("unbound receipt")
                 if check == "full":
                     sample["coverage"] = project(report, allowed, adapters, anchors)
+                    resolved = report.get("archive_anchor_descriptors", {})
+                    comparisons = {
+                        role: (isinstance(resolved.get(role), dict) and
+                               resolved[role].get("sha256") == digest and
+                               resolved[role].get("modifiers") == modifiers)
+                        for role, (digest, modifiers) in ANCHOR_FINGERPRINTS[code].items()
+                    }
+                    sample["dexq_anchor_match"] = comparisons
+                    if not all(comparisons.values()):
+                        sample.setdefault("failure_stage", {})[check] = "independent_dexq_roles"
+                    ok = ok and all(comparisons.values())
                     ok = ok and all(report.get(key) for key in ("direct_adaptation", "adaptation",
                         "capability_inventory", "settings_inventory", "direct_member_contracts", "optional_adapters"))
                 ok = ok and report.get("passed") is True
@@ -201,7 +244,7 @@ def audit():
 
 
 if __name__ == "__main__":
-    commands = {"init": init, "device": device, "fetch": fetch, "audit": audit}
+    commands = {"init": init, "device": device, "fetch": fetch, "audit": audit, "finalize": finalize}
     action = sys.argv[1]
     try:
         commands[action]()
