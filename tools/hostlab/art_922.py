@@ -1,5 +1,6 @@
 """Read-only 9.22.0 fixture qualification. Only coverage.json is public."""
 import collections
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -126,6 +127,12 @@ def public_ids():
     anchors = set(re.findall(r'item\(PointFamily\.[A-Z_]+,\s*"([a-z0-9_.]+)"', contents("VersionAdapter.kt")))
     domains = contents("AdaptDomainCatalog.kt").split("val diagnosticIdsByDomain:", 1)[1].split("\n    )", 1)[0]
     anchors.update(re.findall(r'"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"', domains))
+    page_queries = contents("PageBoundaryAdapter.kt").split("val queries =", 1)[1].split("fun diagnostic(", 1)[0]
+    page_roles = set(re.findall(r'DexAssistQuery\.([A-Z0-9_]+)', page_queries))
+    page_roles.update(re.findall(r'DexAssistQuery\.([A-Z0-9_]+)\s+to\s+"[a-z0-9_]+"', contents("HostCardSemanticAdapter.kt")))
+    anchors.update("dex.assist.page_boundary." + name.lower() for name in page_roles)
+    chrome_roles = re.findall(r'DexAssistQuery\.[A-Z0-9_]+\s+to\s+"([a-z0-9_]+)"', contents("HomeChromeAdapter.kt"))
+    anchors.update("home.chrome." + name for name in chrome_roles)
     for source in (module / "main/java").rglob("*.kt"):
         anchors.update(re.findall(r'"(dex\.assist\.[a-z0-9_.]+)"', source.read_text(encoding="utf-8")))
     # Installer IDs also cover parent plans that have no separate selectable
@@ -206,8 +213,12 @@ def project(report, capabilities, adapters, anchors, installers):
     missing_summary = {}
     if isinstance(unresolved, list):
         public = anchors | capabilities
+        unknown = [i for i in unresolved if not isinstance(i, str) or i not in public]
         missing_summary = {"unresolved_contract_ids": sorted({i for i in unresolved if isinstance(i, str) and i in public}),
-                           "unlisted_unresolved_count": sum(not isinstance(i, str) or i not in public for i in unresolved)}
+                           "unlisted_unresolved_count": len(unknown),
+                           "unlisted_unresolved_sha256": sorted({hashlib.sha256(
+                               b"hostlab:unresolved-diagnostic:v1\0" + i.encode("utf-8")).hexdigest()
+                               for i in unknown if isinstance(i, str)})}
     if type(report.get("module_only_mine_entry_resolved")) is bool:
         missing_summary["module_only_mine_entry_resolved"] = report["module_only_mine_entry_resolved"]
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
