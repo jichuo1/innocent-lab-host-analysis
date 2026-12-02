@@ -189,6 +189,9 @@ def project(report, capabilities, adapters, anchors, installers):
         return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
                 if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
     direct = report.get("direct_member_contracts", {})
+    title = report.get("free_copy_title_proof") or {}
+    title_roles = ("layout", "title_id", "arrow_id", "title_node", "arrow_node", "same_parent",
+                   "widget_class", "text_setter")
     unresolved = report.get("unresolved_contract_ids")
     missing_summary = {}
     if isinstance(unresolved, list):
@@ -199,6 +202,7 @@ def project(report, capabilities, adapters, anchors, installers):
         missing_summary["module_only_mine_entry_resolved"] = report["module_only_mine_entry_resolved"]
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
             **missing_summary,
+            "free_copy_title_proof": {key: title[key] for key in title_roles if type(title.get(key)) is bool},
             "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
             "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
             "story_points_present": isinstance(story, dict),
