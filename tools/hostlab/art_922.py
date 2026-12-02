@@ -20,6 +20,11 @@ SAMPLES = {
     9220300: "d3809542d1fd05dd801f48ff3202a6f9343d6556e46f631c6eca93a4a4be70e1",
 }
 VERSIONS = {9160200: "9.16.0", 9180300: "9.18.0", 9220200: "9.22.0", 9220300: "9.22.0"}
+# Exact single-card FeedItemUi roles and their two callers were established independently in run 46923628059.
+DOUBLE_FEED_SHA = {
+    9220200: "df33567fa24753647783ca6ba92d0682745120aa75479bccfd24a28899f4c3db",
+    9220300: "a8bc65cf1bbaf16e52a22e03845c8f34d79bb33537f47e8ec22c13c418d52565",
+}
 FEEDBACK_CONDITIONS = ("java_sync", "java_async", "kotlin_entry", "initial_count", "whole_empty", "live_only",
                        "ordinary_identity", "pagination", "unchanged_no_live", "default_untouched")
 CERTIFICATE = "93ba270f5521139ecafe4bb638ac5b1198bc548f62d9fd8f8580a079faf5910e"
@@ -222,6 +227,18 @@ def project(report, capabilities, adapters, anchors, installers):
         return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
                 if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
     direct = report.get("direct_member_contracts", {})
+    ogv = {}
+    for family in report.get("ogv_families", []):
+        key = family.get("id")
+        if key not in ("operable", "operable_legacy", "hcards2x2", "vcards3x2", "following",
+                       "trending", "double", "upcoming"):
+            continue
+        count = family.get("points")
+        if type(count) is int and 0 <= count <= 256 and type(family.get("applicable")) is bool:
+            reason = family.get("reason")
+            ogv[key] = {"applicable": family["applicable"], "points": count,
+                        "status": "resolved" if count else reason if reason in
+                        ("inline-without-modifier-input", "missing-entry", "missing-compose-abi") else "unclassified"}
     title = report.get("free_copy_title_proof") or {}
     title_roles = ("layout", "title_id", "arrow_id", "title_node", "arrow_node", "same_parent",
                    "widget_class", "text_setter")
@@ -250,6 +267,7 @@ def project(report, capabilities, adapters, anchors, installers):
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
             **missing_summary,
             "archive_mine_entry": mine_result,
+            "ogv_families": ogv,
             "free_copy_title_proof": {key: title[key] for key in title_roles if type(title.get(key)) is bool},
             "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
             "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
@@ -335,6 +353,18 @@ def audit():
                     elif not sample["quality_plan_refresh_match"]:
                         sample.setdefault("failure_stage", {})[check] = "quality_plan_refresh"
                     ok = ok and all(comparisons.values()) and sample["quality_plan_refresh_match"]
+                    binding = report.get("ogv_double_binding") or {}
+                    family = sample["coverage"]["ogv_families"].get("double", {})
+                    double_conditions = {
+                        "single_applicable_leaf": family.get("applicable") is True and family.get("points") == 1,
+                        "dexq_descriptor": binding.get("sha256") == DOUBLE_FEED_SHA[code] and binding.get("modifiers") == 25,
+                        "modifier_slots": [binding.get(k) for k in ("modifier_index", "composer_index", "changed_index")] == [3, 4, 5],
+                        "no_default_mask": binding.get("has_defaults") is False,
+                    }
+                    sample["ogv_double_conditions"] = double_conditions
+                    if not all(double_conditions.values()):
+                        sample.setdefault("failure_stage", {}).setdefault(check, "ogv_double_binding")
+                    ok = ok and all(double_conditions.values())
                     ok = ok and all(report.get(key) for key in ("direct_adaptation", "adaptation",
                         "capability_inventory", "settings_inventory", "direct_member_contracts", "optional_adapters"))
                 elif check == "dynamic_avatar":
