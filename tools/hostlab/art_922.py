@@ -192,6 +192,16 @@ def project(report, capabilities, adapters, anchors, installers):
     title = report.get("free_copy_title_proof") or {}
     title_roles = ("layout", "title_id", "arrow_id", "title_node", "arrow_node", "same_parent",
                    "widget_class", "text_setter")
+    mine = report.get("archive_mine_entry") or {}
+    mine_result = {k: mine[k] for k in ("query_planned", "fragment_present", "model_types_present", "cached_model")
+                   if type(mine.get(k)) is bool}
+    for k in ("candidate_count", "one_argument_builders", "two_argument_builders", "group_list_fields",
+              "click_owners", "bound_module_entries", "cached_builder_count"):
+        if type(mine.get(k)) is int and 0 <= mine[k] <= 4096:
+            mine_result[k] = mine[k]
+    if "query_state" in mine:
+        mine_result["query_state"] = mine["query_state"] if mine["query_state"] in (
+            query_status | {"NOT_REQUESTED", "NO_DEX_SOURCE", "UNREADABLE_MEMBERS"}) else "unclassified"
     unresolved = report.get("unresolved_contract_ids")
     missing_summary = {}
     if isinstance(unresolved, list):
@@ -202,6 +212,7 @@ def project(report, capabilities, adapters, anchors, installers):
         missing_summary["module_only_mine_entry_resolved"] = report["module_only_mine_entry_resolved"]
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
             **missing_summary,
+            "archive_mine_entry": mine_result,
             "free_copy_title_proof": {key: title[key] for key in title_roles if type(title.get(key)) is bool},
             "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
             "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
