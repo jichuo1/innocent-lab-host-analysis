@@ -1,0 +1,211 @@
+"""Read-only 9.22.0 fixture qualification. Only coverage.json is public."""
+import collections
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+import hostlab
+
+ROOT = Path(os.environ["ART_WORK"])
+SUMMARY = ROOT / "coverage.json"
+REVISION = "28b0c2373f91685cc88211837f0ce23471bc7426"
+SAMPLES = {
+    9220200: "e895528ffa8269e645ccdb1eff98b54b203062786d7723e70a46adccbb67ae7b",
+    9220300: "d3809542d1fd05dd801f48ff3202a6f9343d6556e46f631c6eca93a4a4be70e1",
+}
+CERTIFICATE = "93ba270f5521139ecafe4bb638ac5b1198bc548f62d9fd8f8580a079faf5910e"
+DATASET = "innocent-lab-dev/bilibili-host-apks"
+PACKAGE = "com.Bilibili_Innocent_Lab.xposedmodule"
+TEST = PACKAGE + ".hook.HostApkCompatibilityInstrumentedTest#"
+RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
+CACHE = "/data/user/0/" + PACKAGE + "/cache/host-compat"
+CHECKS = {
+    "full": ("verifyHostApkContracts", "contracts", ("featurePlans", "true", "optionalAdapters", "true", "archiveRefresh", "true")),
+    "end_page": ("verifyEndPageAdContracts", "end-page-ad", ("endPageAdExpected", "true")),
+    "live_room": ("verifyLiveRoomElementsContracts", "live-room", ()),
+}
+
+
+def save(data):
+    pending = SUMMARY.with_suffix(".new")
+    pending.write_text(json.dumps(data, ensure_ascii=True, indent=2, sort_keys=True) + "\n")
+    pending.replace(SUMMARY)
+
+
+def adb(*args, stdin=None, timeout=120, enforce=True):
+    return subprocess.run(["adb", "-s", "emulator-5554", *args], stdin=stdin,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          timeout=timeout, check=enforce)
+
+
+def init():
+    sha = os.environ["MODULE_SHA"]
+    if not re.fullmatch("[0-9a-f]{40}", sha):
+        raise ValueError("invalid source")
+    save({"schema": 1, "module_sha": sha, "scope": "archive-contracts-only",
+          "device_status": "not_prepared", "samples": {
+              str(code): {"fixture": "not_verified", "checks": {k: "not_run" for k in CHECKS}}
+              for code in SAMPLES}})
+
+
+def device():
+    data = json.loads(SUMMARY.read_text())
+    api = adb("shell", "getprop", "ro.build.version.sdk").stdout.strip()
+    abi = adb("shell", "getprop", "ro.product.cpu.abi").stdout.strip()
+    available = adb("shell", "getprop", "ro.product.cpu.abilist").stdout.decode().strip().split(",")
+    bridge = adb("shell", "getprop", "ro.dalvik.vm.native.bridge").stdout.strip()
+    if api != b"34" or abi != b"x86_64" or "arm64-v8a" not in available or bridge in (b"", b"0"):
+        raise RuntimeError("ARM translation unavailable")
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("shell", "svc", "wifi", "disable")
+    adb("shell", "svc", "data", "disable")
+    for binary in ("module", "tests"):
+        adb("install", "--abi", "arm64-v8a", "-r", "-t", str(ROOT/"module-output"/(binary+".apk")))
+    pkg = adb("shell", "dumpsys", "package", PACKAGE).stdout
+    if b"primaryCpuAbi=arm64-v8a" not in pkg or RUNNER.encode() not in adb("shell","pm","list","instrumentation").stdout:
+        raise RuntimeError("ARM test application not installed")
+    adb("shell", "run-as", PACKAGE, "mkdir", "-p", "cache/host-compat")
+    data.update(device_status="ready", api_level=34, system_abi="x86_64", app_abi="arm64-v8a",
+                arm_translation=True)
+    save(data)
+
+
+def fetch():
+    from huggingface_hub import hf_hub_download
+    if not os.environ.get("HF_TOKEN"):
+        raise RuntimeError("credential missing")
+    hostlab.api_private(DATASET)
+    index = hostlab.manifest(DATASET, REVISION)
+    data = json.loads(SUMMARY.read_text())
+    for code, sha in SAMPLES.items():
+        row = hostlab.select(index, code, sha)
+        fixture = Path(hf_hub_download(repo_id=DATASET, repo_type="dataset", filename=row["path"],
+                                       revision=REVISION, token=True))
+        info = hostlab.identity(fixture)
+        if not (info["version_code"] == code and info["version_name"] == "9.22.0"
+                and info["sha256"] == sha and info["size"] == row["size"]
+                and info["certificate_sha256"] == [CERTIFICATE] and info["abis"] == ["arm64-v8a"]):
+            raise RuntimeError("fixture identity mismatch")
+        (ROOT / f"sample-{code}.ref").write_text(str(fixture.resolve()))
+        data["samples"][str(code)]["fixture"] = "verified"
+        save(data)
+
+
+def public_ids():
+    module = Path("module/Bilibili_Innocent_Lab/app/src")
+    def contents(name):
+        return next(module.glob("**/" + name)).read_text(encoding="utf-8")
+    definitions = contents("DiagnosticCapabilityCatalog.kt") + contents("DiagnosticFeatureRegistry.kt")
+    pattern = r'Diagnostic(?:CapabilityDefinition|FeatureDescriptor)\(\s*"([a-z0-9_.]+)"'
+    capabilities = set(re.findall(pattern, definitions))
+    # Both catalogs also construct control/parent definitions from declared string tables.
+    capabilities.update(re.findall(r'"([a-z][a-z0-9_]{2,90})"', definitions))
+    checks = set(re.findall(r'check\("([a-z0-9_.]+)"', contents("HostApkCompatibilityInstrumentedTest.kt")))
+    anchors = set(re.findall(r'item\(PointFamily\.[A-Z_]+,\s*"([a-z0-9_.]+)"', contents("VersionAdapter.kt")))
+    return capabilities, checks, anchors
+
+
+def project(report, capabilities, adapters, anchors):
+    # No serialization of arbitrary host-sourced values: IDs must already be in the
+    # public module source; all other strings that leave the runner use fixed enums.
+    states = {"observed", "direct_member_contract", "runtime_configuration", "requires_separate_environment",
+              "no_art_observation", "members_resolved", "partial", "missing", "unverified", "not_reported",
+              "skipped", "unsupported", "resolved", "not_resolved", "failed", "incomplete",
+              "direct_member_unresolved", "complete_plan_observed", "partial_plan_observed",
+              "no_resolved_plan", "not_observed"}
+    def state(value):
+        return value if isinstance(value, str) and value in states else "unclassified"
+    coverage = {}
+    counts = collections.Counter()
+    for row in report.get("capability_inventory", []):
+        observations = row.get("observations", [])
+        values = {state((item.get("result") or {}).get("state")) for item in observations}
+        direct = row.get("direct_member_contract")
+        # Preserve partial/missing even if another case resolved members.
+        if isinstance(direct, dict) and type(direct.get("resolved")) is bool:
+            values.add("resolved" if direct["resolved"] else "not_resolved")
+        for item in observations:
+            outcome = item.get("result") or {}
+            if outcome.get("state") == "members_resolved" and outcome.get("complete") is False:
+                values.add("incomplete")
+        bucket = state(row.get("status"))
+        counts.update([bucket])
+        if row.get("id") in capabilities:
+            coverage[row["id"]] = {"status": bucket, "outcomes": sorted(values),
+                                   "plan_evidence": state(row.get("plan_evidence"))}
+    plans = collections.Counter(state((x.get("result") or {}).get("state")) for x in report.get("feature_plans", []))
+    options = report.get("optional_adapters", {})
+    def anchor_states(key):
+        return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
+                if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
+    direct = report.get("direct_member_contracts", {})
+    return {"capability_status_counts": dict(counts), "capabilities": coverage,
+            "quick_anchors": anchor_states("direct_adaptation"), "archive_anchors": anchor_states("adaptation"),
+            "direct_checks": {k: v.get("resolved") is True for k, v in direct.items() if k in capabilities},
+            "feature_plan_status_counts": dict(plans), "settings_count": len(report.get("settings_inventory", [])),
+            "optional_adapters": {key: ("passed" if row.get("passed") is True else "failed")
+                                  for key, row in options.items() if key in adapters}}
+
+
+def audit():
+    data = json.loads(SUMMARY.read_text())
+    allowed, adapters, anchors = public_ids()
+    failed = False
+    for code, sha in SAMPLES.items():
+        sample = data["samples"][str(code)]
+        if sample["fixture"] != "verified":
+            raise RuntimeError("unverified fixture")
+        remote_apk = CACHE + f"/{code}.apk"
+        ref = ROOT / f"sample-{code}.ref"
+        with Path(ref.read_text()).open("rb") as stream:
+            adb("shell", "-T", f"run-as {PACKAGE} sh -c 'cat > {remote_apk} && chmod 444 {remote_apk}'",
+                stdin=stream, timeout=240)
+        for check, (method, suffix, args) in CHECKS.items():
+            sample["checks"][check] = "running"
+            save(data)
+            try:
+                # Never install or launch the host. Only run the module's named archive tests.
+                options = iter(["hostApk", remote_apk, "hostVersionCode", str(code), "hostSha256", sha, *args])
+                params = [v for key, value in zip(options, options) for v in ("-e", key, value)]
+                response = adb("shell", "am", "instrument", "--abi", "arm64-v8a", "-w", "-r",
+                               "-e", "class", TEST+method, *params, RUNNER, timeout=900, enforce=False)
+                text = response.stdout
+                ok = (response.returncode == 0 and method.encode() in text and b"OK (1 test)" in text
+                      and b"INSTRUMENTATION_STATUS_CODE: -" not in text)
+                raw = adb("exec-out", "run-as", PACKAGE, "cat", CACHE+f"/{code}-{suffix}.json", enforce=False).stdout
+                if len(raw) > 20_000_000:
+                    raise ValueError("oversized receipt")
+                report = json.loads(raw)
+                if report.get("version_code") != code or report.get("version_name") != "9.22.0" or report.get("sha256") != sha:
+                    raise ValueError("unbound receipt")
+                if check == "full":
+                    sample["coverage"] = project(report, allowed, adapters, anchors)
+                    ok = ok and all(report.get(key) for key in ("direct_adaptation", "adaptation",
+                        "capability_inventory", "settings_inventory", "direct_member_contracts", "optional_adapters"))
+                ok = ok and report.get("passed") is True
+                sample["checks"][check] = "passed" if ok else "contract_failed"
+            except subprocess.TimeoutExpired:
+                sample["checks"][check] = "timed_out"
+                adb("shell", "am", "force-stop", PACKAGE, enforce=False)
+            except (ValueError, TypeError, KeyError, subprocess.SubprocessError):
+                sample["checks"][check] = "missing_or_invalid_receipt"
+            failed |= sample["checks"][check] != "passed"
+            save(data)
+            print(f"{code} {check} {sample['checks'][check]}", flush=True)
+        adb("shell", "run-as", PACKAGE, "rm", "-f", remote_apk)
+    if failed:
+        raise RuntimeError("one or more qualification cases failed")
+
+
+if __name__ == "__main__":
+    commands = {"init": init, "device": device, "fetch": fetch, "audit": audit}
+    action = sys.argv[1]
+    try:
+        commands[action]()
+    except Exception as error:
+        # Never forward subprocess output, URLs, exception text, or fixture paths.
+        print(f"Host ART {action} failed ({type(error).__name__})", file=sys.stderr)
+        sys.exit(1)

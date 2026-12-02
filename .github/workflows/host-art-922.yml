@@ -1,0 +1,112 @@
+name: HostLab Android 14 ART contracts (9.22.0)
+
+on:
+  workflow_dispatch:
+    inputs:
+      module_sha:
+        description: Full module commit on main or codex/host-922-compat
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      MODULE_SHA: ${{ inputs.module_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Validate module revision
+        run: '[[ "$MODULE_SHA" =~ ^[0-9a-f]{40}$ ]]'
+
+      - uses: actions/checkout@v5
+        with:
+          repository: jichuo1/Bilibili_Innocent_Lab
+          ref: ${{ inputs.module_sha }}
+          path: module
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source provenance and prepare private scratch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C module rev-parse HEAD)" = "$MODULE_SHA"
+          git -C module merge-base --is-ancestor "$MODULE_SHA" refs/remotes/origin/main ||
+            git -C module merge-base --is-ancestor "$MODULE_SHA" refs/remotes/origin/codex/host-922-compat
+          export ART_WORK="$RUNNER_TEMP/hostlab-art-private"
+          echo "ART_WORK=$ART_WORK" >>"$GITHUB_ENV"
+          mkdir -m 700 "$ART_WORK"
+          python3 tools/hostlab/art_922.py init
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '27'
+
+      - uses: android-actions/setup-android@v4.0.1
+        with:
+          cmdline-tools-version: '16111833'
+          packages: platform-tools
+
+      - name: Prepare module toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0' 'cmake;4.1.2' 'ndk;30.0.16248370'
+          rustup toolchain install 1.99.0 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Build public module in a disposable container
+        shell: bash
+        run: bash tools/hostlab/build_art_module.sh
+
+      - name: Prepare API 34 Google APIs emulator with ARM translation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'emulator' 'system-images;android-34;google_apis;x86_64'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo no | avdmanager create avd --force --name hostlab34 --package 'system-images;android-34;google_apis;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -avd hostlab34 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 3072 >"$ART_WORK/emulator.log" 2>&1 &
+          timeout 300 adb -s emulator-5554 wait-for-device
+          timeout 300 bash -c 'until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]]; do sleep 3; done'
+          python3 tools/hostlab/art_922.py device
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install pinned private-library client
+        run: python -m pip install --disable-pip-version-check 'huggingface_hub==2.1.1'
+
+      - name: Fetch and verify the locked official fixtures
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_HOME: ${{ runner.temp }}/hostlab-art-private/hf
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+        run: python tools/hostlab/art_922.py fetch
+
+      - name: Resolve host contracts and collect redacted coverage
+        run: python tools/hostlab/art_922.py audit
+
+      - name: Upload only redacted ART coverage
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: host-art-922-coverage
+          path: ${{ runner.temp }}/hostlab-art-private/coverage.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Stop ephemeral emulator
+        if: ${{ always() }}
+        run: adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
