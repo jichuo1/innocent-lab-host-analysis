@@ -124,10 +124,15 @@ def public_ids():
     capabilities.update(re.findall(r'"([a-z][a-z0-9_]{2,90})"', definitions))
     checks = set(re.findall(r'check\("([a-z0-9_.]+)"', contents("HostApkCompatibilityInstrumentedTest.kt")))
     anchors = set(re.findall(r'item\(PointFamily\.[A-Z_]+,\s*"([a-z0-9_.]+)"', contents("VersionAdapter.kt")))
-    return capabilities, checks, anchors
+    # Installer IDs also cover parent plans that have no separate selectable
+    # setting. Read only IDs literally declared in the public module's sources.
+    installers = set(capabilities)
+    for source in (module / "main/java").rglob("*Installer.kt"):
+        installers.update(re.findall(r'override val id\s*=\s*"([a-z0-9_.]+)"', source.read_text(encoding="utf-8")))
+    return capabilities, checks, anchors, installers
 
 
-def project(report, capabilities, adapters, anchors):
+def project(report, capabilities, adapters, anchors, installers):
     # No serialization of arbitrary host-sourced values: IDs must already be in the
     # public module source; all other strings that leave the runner use fixed enums.
     states = {"observed", "direct_member_contract", "runtime_configuration", "requires_separate_environment",
@@ -157,11 +162,30 @@ def project(report, capabilities, adapters, anchors):
                                    "plan_evidence": state(row.get("plan_evidence"))}
     plans = collections.Counter(state((x.get("result") or {}).get("state")) for x in report.get("feature_plans", []))
     options = report.get("optional_adapters", {})
+    plan_ids = {}
+    for row in report.get("feature_plans", []):
+        identifier = row.get("id")
+        if identifier in installers:
+            result = row.get("result") or {}
+            outcome = state(result.get("state"))
+            if outcome == "members_resolved" and result.get("complete") is False:
+                outcome = "incomplete"
+            per_plan = plan_ids.setdefault(identifier, {})
+            per_plan[outcome] = per_plan.get(outcome, 0) + 1
+    story = report.get("story_points")
+    story_roles = ("preference", "manual", "service_field", "create", "release", "destroy",
+                   "integer_default", "policy", "resource", "match")
+    public_flags = ("story_points_valid", "story_preference_valid", "story_reparse_ready",
+                    "follow_feed_core", "follow_feed_personal", "follow_feed_separator")
     def anchor_states(key):
         return {r["id"]: r["state"] for r in report.get(key, {}).get("diag", [])
                 if r.get("id") in anchors and r.get("state") in {"FOUND", "MISSING", "NOT_APPLICABLE", "NOT_REQUESTED"}}
     direct = report.get("direct_member_contracts", {})
     return {"capability_status_counts": dict(counts), "capabilities": coverage,
+            "plan_outcomes_by_id": plan_ids, "all_plans_complete": report.get("feature_plan_all_complete") is True,
+            "feature_flags": {key: report[key] for key in public_flags if type(report.get(key)) is bool},
+            "story_points_present": isinstance(story, dict),
+            "story_roles": {key: isinstance(story, dict) and story.get(key) is not None for key in story_roles},
             "quick_anchors": anchor_states("direct_adaptation"), "archive_anchors": anchor_states("adaptation"),
             "direct_checks": {k: v.get("resolved") is True for k, v in direct.items() if k in capabilities},
             "feature_plan_status_counts": dict(plans), "settings_count": len(report.get("settings_inventory", [])),
@@ -171,7 +195,7 @@ def project(report, capabilities, adapters, anchors):
 
 def audit():
     data = json.loads(SUMMARY.read_text())
-    allowed, adapters, anchors = public_ids()
+    allowed, adapters, anchors, installers = public_ids()
     failed = False
     for code, sha in SAMPLES.items():
         sample = data["samples"][str(code)]
@@ -214,7 +238,7 @@ def audit():
                 if report.get("version_code") != code or report.get("version_name") != "9.22.0" or report.get("sha256") != sha:
                     raise ValueError("unbound receipt")
                 if check == "full":
-                    sample["coverage"] = project(report, allowed, adapters, anchors)
+                    sample["coverage"] = project(report, allowed, adapters, anchors, installers)
                     resolved = report.get("archive_anchor_descriptors", {})
                     comparisons = {
                         role: (isinstance(resolved.get(role), dict) and
@@ -223,9 +247,21 @@ def audit():
                         for role, (digest, modifiers) in ANCHOR_FINGERPRINTS[code].items()
                     }
                     sample["dexq_anchor_match"] = comparisons
+                    refresh = report.get("quality_refresh_plan") or {}
+                    expected = {"cold_registrations": 1, "after_refresh": 2, "after_repeat": 2}
+                    sample["quality_refresh_plan"] = {k: refresh[k] for k in expected
+                        if type(refresh.get(k)) is int and 0 <= refresh[k] <= 256}
+                    sample["quality_refresh_plan"]["verified"] = refresh.get("verified") is True
+                    sample["quality_plan_refresh_match"] = (
+                        refresh.get("verified") is True and all(
+                            type(refresh.get(k)) is int and refresh[k] == v for k, v in expected.items()
+                        )
+                    )
                     if not all(comparisons.values()):
                         sample.setdefault("failure_stage", {})[check] = "independent_dexq_roles"
-                    ok = ok and all(comparisons.values())
+                    elif not sample["quality_plan_refresh_match"]:
+                        sample.setdefault("failure_stage", {})[check] = "quality_plan_refresh"
+                    ok = ok and all(comparisons.values()) and sample["quality_plan_refresh_match"]
                     ok = ok and all(report.get(key) for key in ("direct_adaptation", "adaptation",
                         "capability_inventory", "settings_inventory", "direct_member_contracts", "optional_adapters"))
                 ok = ok and report.get("passed") is True
