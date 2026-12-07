@@ -6,6 +6,7 @@
     "06ceb9f4e3cacdfe5d1bb341174c904577a75d59b181a193fff094913faea0d6",
     "10b06beb57d18063ec35fb0f982ede7bb782c4a62c8e8080fa761484b56c7901",
     "166870077b7dd0214e11aaee07a651412a03d2133b27898c79f5cae712d81e15",
+    "193d4cb88b75d779639be2f8c850c40e93b4fbcfa0b9d3cf1f497f1f24561188",
     "1e80826c8d922657d88915fdf66675798ab6b49362133505c028c979b76c81ab",
     "21b3743d06f24b80d54ef9eaebd15a7cd0aa1ec74f732d75b0647e019cf7ef86",
     "2b45ab0d934cbe000082caedfa360864de60ab46cd4d45488ae31f35693a927e",
@@ -15,6 +16,7 @@
     "401ddcd0523082f3594663f2fa195d274a6be84c7bd17bec720eeabdfefe3400",
     "41efb1c9acb07badab5296953fb3da1def6925e2b34662120ca96df9d17bbfb2",
     "436eaffabbf0d8856b2e1eba45d99ff536ddabf459a2e0af17c7b575279329b1",
+    "440c048173140d0e0649d906ec18c77b72c56823275c7c510f1cec6fc45e19a2",
     "46836b337459b498cc29b2be92f967a465bdc22845ec3e70dc72ca294a19e623",
     "47cce44f0cfd0d0f25339cb86a0adb3e0d230c68fab8a43edaf0b20c48f8e5c6",
     "47cd74d4a709baa903a3716d7708fe2a6bf85d6b29224c6c93cfacb77b7c314b",
@@ -55,7 +57,7 @@
     "f2ada54384534db6b73fa80b7dd5641a208a11828494c5cfd3ba840784afb029",
     "fc5ff38ff05a8841e89df7aaeeadbf249a4cee8ad1dff5245b6cd05d2a633567"
   ],
-  "watermark": 9220300,
+  "watermark": 9230200,
   "jobs": {
     "b9de430ac9861440f094992926e699a0": {
       "sample": "2b45ab0d934cbe000082caedfa360864de60ab46cd4d45488ae31f35693a927e",
@@ -554,6 +556,48 @@
       "run_id": 46766114763,
       "conclusion": "failure",
       "url": "https://github.com/jichuo1/innocent-lab-host-analysis/actions/runs/46766114763"
+    },
+    "4ae7441696f0fc8c52d5fd79684c824a": {
+      "sample": "440c048173140d0e0649d906ec18c77b72c56823275c7c510f1cec6fc45e19a2",
+      "version_code": 9230100,
+      "status": "submitted",
+      "module_source": {
+        "schema": 1,
+        "repo": "innocent-lab-dev/bilibili-host-apks",
+        "revision": "f4bfe9d6226c2e4558ed5050999b6a426fa7cb0b",
+        "path": "source-snapshots/2fa2d3b70f73fa431ed83267a9519c726a41b67de39eb7ee785813de39067120/context.json",
+        "snapshot_sha256": "2fa2d3b70f73fa431ed83267a9519c726a41b67de39eb7ee785813de39067120",
+        "source_tree_sha256": "37745f8f27c41c22eab6e0bc780c6af700d650f49c3f004f862bf9c5f1548a5c",
+        "repository_head": "5422fad1e3f798252619d610a0504573ff47211b",
+        "captured_at": "2026-10-15T14:19:32.431433Z",
+        "verified_at": "2026-10-15T14:20:03.900845+00:00",
+        "origin": "published",
+        "working_tree_dirty": true,
+        "file_count": 689,
+        "selection_version": 1
+      },
+      "source_freshness": "published_unverified_worktree"
+    },
+    "373404527e1275c0e757ca8123189e45": {
+      "sample": "193d4cb88b75d779639be2f8c850c40e93b4fbcfa0b9d3cf1f497f1f24561188",
+      "version_code": 9230200,
+      "status": "submitted",
+      "module_source": {
+        "schema": 1,
+        "repo": "innocent-lab-dev/bilibili-host-apks",
+        "revision": "f4bfe9d6226c2e4558ed5050999b6a426fa7cb0b",
+        "path": "source-snapshots/2fa2d3b70f73fa431ed83267a9519c726a41b67de39eb7ee785813de39067120/context.json",
+        "snapshot_sha256": "2fa2d3b70f73fa431ed83267a9519c726a41b67de39eb7ee785813de39067120",
+        "source_tree_sha256": "37745f8f27c41c22eab6e0bc780c6af700d650f49c3f004f862bf9c5f1548a5c",
+        "repository_head": "5422fad1e3f798252619d610a0504573ff47211b",
+        "captured_at": "2026-10-15T14:19:32.431433Z",
+        "verified_at": "2026-10-15T14:20:03.900845+00:00",
+        "origin": "published",
+        "working_tree_dirty": true,
+        "file_count": 689,
+        "selection_version": 1
+      },
+      "source_freshness": "published_unverified_worktree"
     }
   },
   "mode": "static_plus_bounded_ai_review",
