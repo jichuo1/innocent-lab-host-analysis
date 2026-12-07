@@ -4,6 +4,7 @@
 
 | 样本 | 分析结论 | AI | 源码快照 / UTC / 时效 | 报告 | 完整证据 |
 |---|---|---|---|---|---|
+| 9.23.0 / 9230200 | REVIEW_REQUIRED | completed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9230200/193d4cb88b75d779639be2f8c850c40e93b4fbcfa0b9d3cf1f497f1f24561188/runs/47926570597-a1/report.md) | [下载](https://github.com/jichuo1/innocent-lab-host-analysis/releases/tag/analysis-9230200-193d4cb88b75-47926570597-a1) |
 | 9.23.0 / 9230100 | REVIEW_REQUIRED | completed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9230100/440c048173140d0e0649d906ec18c77b72c56823275c7c510f1cec6fc45e19a2/runs/47926565749-a1/report.md) | [下载](https://github.com/jichuo1/innocent-lab-host-analysis/releases/tag/analysis-9230100-440c04817314-47926565749-a1) |
 | 9.22.0 / 9220300 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9220300/d3809542d1fd05dd801f48ff3202a6f9343d6556e46f631c6eca93a4a4be70e1/runs/46766114763-a1/report.md) | — |
 | 9.22.0 / 9220200 | AI_ANALYSIS_FAILED | failed | 2fa2d3b70f73 / 2026-10-15T14:19:32.431433Z / published_unverified_worktree | [查看](samples/9220200/e895528ffa8269e645ccdb1eff98b54b203062786d7723e70a46adccbb67ae7b/runs/46573748185-a1/report.md) | — |
