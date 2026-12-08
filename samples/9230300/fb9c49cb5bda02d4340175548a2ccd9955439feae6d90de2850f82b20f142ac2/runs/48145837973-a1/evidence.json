@@ -1,0 +1,125 @@
+{
+  "release": "https://github.com/jichuo1/innocent-lab-host-analysis/releases/tag/analysis-9230300-fb9c49cb5bda-48145837973-a1",
+  "files": [
+    {
+      "path": "remote-output/ai-analysis.json",
+      "bytes": 217468,
+      "sha256": "75645490f16341c36b16d4195ecfd850b1847f6b303f7563be71432061c3dd2d"
+    },
+    {
+      "path": "remote-output/ai-checkpoint.json",
+      "bytes": 304531,
+      "sha256": "c4703acef96df538ef242fcf759c808ea206da3d87259563298496c3f1f97ab5"
+    },
+    {
+      "path": "remote-output/ai-draft.json",
+      "bytes": 71408,
+      "sha256": "904e61b137792d89e082fc77610bb4cf528c2fdf7c959b0b69c821649b4314da"
+    },
+    {
+      "path": "remote-output/ai-evidence.json",
+      "bytes": 392348,
+      "sha256": "d17a63199f43ac22359e291e139354ac64e687051873ee6abe1fcbec2a89d97d"
+    },
+    {
+      "path": "remote-output/ai-review.json",
+      "bytes": 57032,
+      "sha256": "a26d4f725431f10bdbb87d7e8600cef0bb9ad5fff50c0f4e9dfa0b19647296af"
+    },
+    {
+      "path": "remote-output/job.json",
+      "bytes": 225699,
+      "sha256": "5892f3694a6f2358fde0f914cfea89978fa017f332d8312165b8959f2d796871"
+    },
+    {
+      "path": "remote-output/priority-baseline.json",
+      "bytes": 79644933,
+      "sha256": "b23b97939dd7b86471ea5b48db67dd95844cf7f2070284b0e64f070fb061a4dd"
+    },
+    {
+      "path": "remote-output/priority-report.md",
+      "bytes": 117035,
+      "sha256": "be18ef2b2ad99e77a6dec751ef514767d880f53ba5cb7c27d3e1bac076b9e4cf"
+    },
+    {
+      "path": "remote-output/priority-summary.json",
+      "bytes": 5758225,
+      "sha256": "86aaf342ec8711d51047c13d0a02d9df99d830a23f93c2b3b7d8d0583d64a621"
+    },
+    {
+      "path": "remote-output/priority-target.json",
+      "bytes": 79643798,
+      "sha256": "03c9d15a8eb6bde9d5090979c6f80f3527c6ab445e550b8bc01d5a8ac52efa4d"
+    },
+    {
+      "path": "remote-output/resources.json",
+      "bytes": 113272,
+      "sha256": "fe33f18b9aebe49f7df855a0db37600e3533d9834523b688e84659ca670a6504"
+    },
+    {
+      "path": "remote-output/result.txt",
+      "bytes": 479,
+      "sha256": "8a1b5abaa6e9c771deb4bb6b55a745dd782f42e718fa37c15411df481f9557a6"
+    },
+    {
+      "path": "reports/9230200/193d4cb88b75d779/20261208T194629540443Z/features.tsv",
+      "bytes": 8378,
+      "sha256": "da7db7b1883625ccdacb9454bdd4be64d8bee8ed1d1dacbf000ea08620dd5031"
+    },
+    {
+      "path": "reports/9230200/193d4cb88b75d779/20261208T194629540443Z/home-frame.log",
+      "bytes": 2037,
+      "sha256": "9d2b7081a0eae72cba83777bdbdaf4cf7856dff311bbc6665781491779486719"
+    },
+    {
+      "path": "reports/9230200/193d4cb88b75d779/20261208T194629540443Z/intake.log",
+      "bytes": 3108,
+      "sha256": "8011166092ea8bffc459f7f362c5fce3e8a26cce31f0b6e27638175f5f719da8"
+    },
+    {
+      "path": "reports/9230200/193d4cb88b75d779/20261208T194629540443Z/summary.json",
+      "bytes": 13408,
+      "sha256": "c7f3bcb9f09f6685140e86bf86cd2d2cecf537f3447dad009025e2952daa5dc5"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194601382856Z/features.tsv",
+      "bytes": 8378,
+      "sha256": "4f74a6aa34a7631b78c0bdc83cfa386d64ee894c57e0cdc5985c96a05704604b"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194601382856Z/home-frame.log",
+      "bytes": 2037,
+      "sha256": "3581d98b3cea7d3fea872e97e8001942dee63fe720a9bfdaa34adc19c0fbcf0a"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194601382856Z/intake.log",
+      "bytes": 3108,
+      "sha256": "53d2f2a43f74a05369d1228121412b818ddb8cbebbe1468c3b98dd8e7399c64d"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194601382856Z/summary.json",
+      "bytes": 13409,
+      "sha256": "6d27ef70a4363e1c231dbadeb0824f7ccf278ff6565a8602f10274357208cc70"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194923014637Z/class.java",
+      "bytes": 5541,
+      "sha256": "4baab2101e9289c8614fcd678e8fe995c19cce71e3a007061a9b50cd969ad84f"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194923014637Z/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194923014637Z/decompile.log",
+      "bytes": 2919,
+      "sha256": "de547a0ddb9f1315c688742954bdb9a4e9d0bee14c7c5b3f56f96dfdca9a5aa8"
+    },
+    {
+      "path": "reports/9230300/fb9c49cb5bda02d4/20261208T194923014637Z/summary.json",
+      "bytes": 3104,
+      "sha256": "6c80290486d31347c133e74120a710862544f78ea3f1da3cd141366b5a7a5cf7"
+    }
+  ]
+}
