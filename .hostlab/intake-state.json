@@ -560,7 +560,7 @@
     "4ae7441696f0fc8c52d5fd79684c824a": {
       "sample": "440c048173140d0e0649d906ec18c77b72c56823275c7c510f1cec6fc45e19a2",
       "version_code": 9230100,
-      "status": "submitted",
+      "status": "completed",
       "module_source": {
         "schema": 1,
         "repo": "innocent-lab-dev/bilibili-host-apks",
@@ -576,12 +576,15 @@
         "file_count": 689,
         "selection_version": 1
       },
-      "source_freshness": "published_unverified_worktree"
+      "source_freshness": "published_unverified_worktree",
+      "run_id": 47926565749,
+      "conclusion": "success",
+      "url": "https://github.com/jichuo1/innocent-lab-host-analysis/actions/runs/47926565749"
     },
     "373404527e1275c0e757ca8123189e45": {
       "sample": "193d4cb88b75d779639be2f8c850c40e93b4fbcfa0b9d3cf1f497f1f24561188",
       "version_code": 9230200,
-      "status": "submitted",
+      "status": "completed",
       "module_source": {
         "schema": 1,
         "repo": "innocent-lab-dev/bilibili-host-apks",
@@ -597,7 +600,10 @@
         "file_count": 689,
         "selection_version": 1
       },
-      "source_freshness": "published_unverified_worktree"
+      "source_freshness": "published_unverified_worktree",
+      "run_id": 47926570597,
+      "conclusion": "success",
+      "url": "https://github.com/jichuo1/innocent-lab-host-analysis/actions/runs/47926570597"
     }
   },
   "mode": "static_plus_bounded_ai_review",
