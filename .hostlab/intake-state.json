@@ -609,7 +609,7 @@
     "75807cda1da35ed0fa15734197af83ef": {
       "sample": "fb9c49cb5bda02d4340175548a2ccd9955439feae6d90de2850f82b20f142ac2",
       "version_code": 9230300,
-      "status": "submitted",
+      "status": "completed",
       "module_source": {
         "schema": 1,
         "repo": "innocent-lab-dev/bilibili-host-apks",
@@ -625,7 +625,10 @@
         "file_count": 689,
         "selection_version": 1
       },
-      "source_freshness": "published_unverified_worktree"
+      "source_freshness": "published_unverified_worktree",
+      "run_id": 48145837973,
+      "conclusion": "success",
+      "url": "https://github.com/jichuo1/innocent-lab-host-analysis/actions/runs/48145837973"
     }
   },
   "mode": "static_plus_bounded_ai_review",
